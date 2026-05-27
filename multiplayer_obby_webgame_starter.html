@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Theo Obby Worlds</title>
+<style>
+body {
+  margin: 0;
+  overflow: hidden;
+  font-family: Arial, sans-serif;
+  background: linear-gradient(to bottom, #66ccff, #ffffff);
+}
+canvas {
+  display: block;
+}
+#ui {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  color: white;
+  z-index: 100;
+}
+#chatBox {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  width: 280px;
+  background: rgba(0,0,0,0.7);
+  border-radius: 12px;
+  padding: 10px;
+  color: white;
+}
+#messages {
+  height: 120px;
+  overflow-y: auto;
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+#chatInput {
+  width: 100%;
+  padding: 8px;
+  border: none;
+  border-radius: 8px;
+}
+#adminPanel {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 250px;
+  background: rgba(0,0,0,0.8);
+  color: white;
+  padding: 10px;
+  border-radius: 12px;
+  display: none;
+}
+button {
+  margin-top: 6px;
+  width: 100%;
+  padding: 8px;
+  border: none;
+  border-radius: 8px;
+  background: #00ccff;
+  color: white;
+  font-weight: bold;
+  cursor: pointer;
+}
+button:hover {
+  background: #0099cc;
+}
+#announcement {
+  position: absolute;
+  top: 50px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: gold;
+  color: black;
+  padding: 12px 24px;
+  border-radius: 20px;
+  font-size: 24px;
+  display: none;
+  z-index: 200;
+  font-weight: bold;
+}
+</style>
+</head>
+<body>
+<div id="ui">
+  <h2>🌈 THEO OBBY WORLDS 🌈</h2>
+  <div>WASD = Move | SPACE = Jump</div>
+  <div id="worldText">World 1</div>
+</div>
+
+<div id="announcement"></div>
+
+<div id="chatBox">
+  <div id="messages"></div>
+  <input id="chatInput" placeholder="Type message..." />
+</div>
+
+<div id="adminLogin" style="position:absolute;top:10px;right:10px;background:rgba(0,0,0,0.8);padding:12px;border-radius:12px;z-index:200;color:white;cursor:move;user-select:none;box-shadow:0 0 20px cyan;">
+  <div style="font-weight:bold;margin-bottom:6px;">🔒 Admin Login</div>
+  <input id="adminPassword" type="password" placeholder="Enter password" style="width:150px;padding:8px;border-radius:8px;border:none;" />
+  <button onclick="loginAdmin()">Login</button>
+</div>
+
+<div id="adminPanel">
+  <h3>🛠 ADMIN PANEL</h3>
+  <button onclick="toggleFly()">Toggle Fly</button>
+
+  <div style="margin-top:10px;background:rgba(255,255,255,0.1);padding:10px;border-radius:10px;">
+    <div style="font-weight:bold;margin-bottom:6px;">📢 Server Announcement</div>
+    <input id="announcementInput" placeholder="Type announcement..." style="width:100%;padding:8px;border:none;border-radius:8px;box-sizing:border-box;" />
+    <button onclick="serverAnnouncement()">Announce</button>
+  </div>
+
+  <button onclick="unlockAllWorlds()">Unlock Worlds</button>
+</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+const light = new THREE.DirectionalLight(0xffffff, 1);
+light.position.set(5,10,5);
+scene.add(light);
+
+const ambient = new THREE.AmbientLight(0xffffff, 0.7);
+scene.add(ambient);
+
+const player = new THREE.Group();
+
+const body = new THREE.Mesh(
+  new THREE.BoxGeometry(1.2,2,1),
+  new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0x00ffff })
+);
+
+const head = new THREE.Mesh(
+  new THREE.BoxGeometry(1,1,1),
+  new THREE.MeshStandardMaterial({ color: 0xffddaa })
+);
+head.position.y = 1.7;
+
+const crown = new THREE.Mesh(
+  new THREE.ConeGeometry(0.7,0.8,5),
+  new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xffaa00 })
+);
+crown.position.y = 2.6;
+crown.rotation.y = Math.PI / 5;
+
+player.add(body);
+player.add(head);
+player.add(crown);
+player.position.y = 3;
+scene.add(player);
+
+const ownerTag = document.createElement('div');
+ownerTag.innerHTML = '✔ OWNER THEO';
+ownerTag.style.position = 'absolute';
+ownerTag.style.color = '#00ffff';
+ownerTag.style.fontWeight = 'bold';
+ownerTag.style.textShadow = '0 0 10px cyan';
+document.body.appendChild(ownerTag);
+
+camera.position.set(0,5,10);
+
+let cameraRotation = 0;
+let mouseDown = false;
+
+window.addEventListener('mousedown', ()=> mouseDown = true);
+window.addEventListener('mouseup', ()=> mouseDown = false);
+
+window.addEventListener('mousemove', e=>{
+  if(mouseDown){
+    cameraRotation += e.movementX * 0.003;
+  }
+});
+
+// DRAGGABLE ADMIN LOGIN
+const adminLogin = document.getElementById('adminLogin');
+let draggingAdmin = false;
+let offsetX = 0;
+let offsetY = 0;
+
+adminLogin.addEventListener('mousedown', (e)=>{
+  draggingAdmin = true;
+  offsetX = e.clientX - adminLogin.offsetLeft;
+  offsetY = e.clientY - adminLogin.offsetTop;
+});
+
+window.addEventListener('mouseup', ()=>{
+  draggingAdmin = false;
+});
+
+window.addEventListener('mousemove', (e)=>{
+  if(draggingAdmin){
+    adminLogin.style.left = (e.clientX - offsetX) + 'px';
+    adminLogin.style.top = (e.clientY - offsetY) + 'px';
+    adminLogin.style.right = 'auto';
+  }
+});
+
+const keys = {};
+let velocityY = 0;
+let canJump = false;
+let fly = false;
+let checkpoint = new THREE.Vector3(0,3,0);
+let currentWorld = 1;
+
+const platforms = [];
+const killBricks = [];
+const movingPlatforms = [];
+
+function createPlatform(x,y,z,w,h,d,color=0xffffff){
+  const geo = new THREE.BoxGeometry(w,h,d);
+  const mat = new THREE.MeshStandardMaterial({ color });
+  const mesh = new THREE.Mesh(geo,mat);
+  mesh.position.set(x,y,z);
+  scene.add(mesh);
+  platforms.push(mesh);
+  return mesh;
+}
+
+function createKillBrick(x,y,z,w,h,d){
+  const brick = createPlatform(x,y,z,w,h,d,0xff0000);
+  killBricks.push(brick);
+}
+
+function createCheckpoint(x,y,z){
+  const cp = createPlatform(x,y,z,2,1,2,0x00ff00);
+  cp.userData.checkpoint = true;
+}
+
+function createMovingPlatform(x,y,z){
+  const p = createPlatform(x,y,z,4,1,4,0xff00ff);
+  p.userData.moving = true;
+  movingPlatforms.push(p);
+}
+
+// FLOOR
+createPlatform(0,0,0,30,1,30,0xffff00);
+
+// WORLD 1
+for(let i=0;i<10;i++){
+  createPlatform(i*5, i+1, -10, 3,1,3, Math.random()*0xffffff);
+}
+createKillBrick(20,1,-5,4,1,4);
+createCheckpoint(25,5,-10);
+createMovingPlatform(35,7,-10);
+const world1Portal = createPlatform(50,10,-10,4,8,1,0x0000ff);
+world1Portal.userData.portal = 2;
+
+// WORLD 2
+for(let i=0;i<15;i++){
+  createPlatform(70+i*4, i+5, -20, 2,1,2, Math.random()*0xffffff);
+}
+createKillBrick(90,10,-20,6,1,6);
+createMovingPlatform(100,15,-20);
+createCheckpoint(110,20,-20);
+const world2Portal = createPlatform(130,25,-20,4,8,1,0x8800ff);
+world2Portal.userData.portal = 3;
+
+// WORLD 3
+for(let i=0;i<20;i++){
+  createPlatform(150+i*3, i+10, -40, 1.5,1,1.5, Math.random()*0xffffff);
+}
+createKillBrick(175,20,-40,10,1,10);
+createMovingPlatform(185,28,-40);
+createMovingPlatform(195,35,-40);
+createCheckpoint(210,45,-40);
+
+function checkCollision(a,b){
+  const box1 = new THREE.Box3().setFromObject(a);
+  const box2 = new THREE.Box3().setFromObject(b);
+  return box1.intersectsBox(box2);
+}
+
+window.addEventListener('keydown', e=>{
+  keys[e.key.toLowerCase()] = true;
+
+  if(e.key === ' ' && canJump){
+    velocityY = 0.25;
+    canJump = false;
+  }
+});
+
+window.addEventListener('keyup', e=>{
+  keys[e.key.toLowerCase()] = false;
+});
+
+function movePlayer(){
+  player.rotation.y = cameraRotation;
+  const speed = fly ? 0.25 : 0.15;
+
+  if(keys['w']) player.position.z -= speed;
+  if(keys['s']) player.position.z += speed;
+  if(keys['a']) player.position.x -= speed;
+  if(keys['d']) player.position.x += speed;
+
+  if(fly){
+    if(keys['q']) player.position.y += speed;
+    if(keys['e']) player.position.y -= speed;
+  } else {
+    velocityY -= 0.01;
+    player.position.y += velocityY;
+  }
+
+  canJump = false;
+
+  platforms.forEach(p=>{
+    if(checkCollision(player,p)){
+      if(p.userData.checkpoint){
+        checkpoint.copy(p.position);
+      }
+
+      if(p.userData.portal){
+        currentWorld = p.userData.portal;
+        document.getElementById('worldText').innerText = 'World ' + currentWorld;
+      }
+
+      if(player.position.y > p.position.y){
+        player.position.y = p.position.y + 1.5;
+        velocityY = 0;
+        canJump = true;
+      }
+    }
+  });
+
+  killBricks.forEach(k=>{
+    if(checkCollision(player,k)){
+      respawn();
+    }
+  });
+
+  if(player.position.y < -20){
+    respawn();
+  }
+
+  camera.position.x = player.position.x + Math.sin(cameraRotation) * 10;
+  camera.position.z = player.position.z + Math.cos(cameraRotation) * 10;
+  camera.position.y = player.position.y + 5;
+  camera.lookAt(player.position);
+
+  const vector = player.position.clone().project(camera);
+  const x = (vector.x * 0.5 + 0.5) * window.innerWidth;
+  const y = (-vector.y * 0.5 + 0.5) * window.innerHeight;
+
+  ownerTag.style.left = x - 40 + 'px';
+  ownerTag.style.top = y - 80 + 'px';
+}
+
+function respawn(){
+  player.position.copy(checkpoint);
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+
+  movingPlatforms.forEach((p,i)=>{
+    p.position.z += Math.sin(Date.now()*0.001 + i)*0.03;
+  });
+
+  movePlayer();
+  renderer.render(scene,camera);
+}
+animate();
+
+// CHAT SYSTEM
+const chatInput = document.getElementById('chatInput');
+const messages = document.getElementById('messages');
+
+chatInput.addEventListener('keydown', e=>{
+  if(e.key === 'Enter'){
+    const msg = document.createElement('div');
+    msg.innerHTML = '<span style="color:#00ffff;font-weight:bold;">✔ [DEV] Theo:</span> ' + chatInput.value;
+    messages.appendChild(msg);
+    messages.scrollTop = messages.scrollHeight;
+    chatInput.value = '';
+  }
+});
+
+// ADMIN LOGIN
+window.loginAdmin = function(){
+  const password = document.getElementById('adminPassword').value;
+
+  if(password === 'TheoAdmin123'){
+    document.getElementById('adminPanel').style.display = 'block';
+    showAnnouncement('✔ Admin Access Granted');
+  } else {
+    showAnnouncement('❌ Wrong Password');
+  }
+}
+
+window.toggleFly = function(){
+  fly = !fly;
+  showAnnouncement('Fly mode: ' + (fly ? 'ON' : 'OFF'));
+}
+
+window.serverAnnouncement = function(){
+  const text = document.getElementById('announcementInput').value;
+
+  if(text.trim() !== ''){
+    showAnnouncement('📢 ' + text);
+    document.getElementById('announcementInput').value = '';
+  }
+}
+
+window.unlockAllWorlds = function(){
+  currentWorld = 3;
+  player.position.set(150,15,-40);
+  showAnnouncement('All worlds unlocked!');
+}
+
+function showAnnouncement(text){
+  const box = document.getElementById('announcement');
+  box.innerText = text;
+  box.style.display = 'block';
+
+  setTimeout(()=>{
+    box.style.display = 'none';
+  },4000);
+}
+
+window.addEventListener('resize', ()=>{
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
